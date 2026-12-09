@@ -1,0 +1,36 @@
+# ==========================================
+# Terraform MCP
+# ==========================================
+
+[mcp_servers.terraform]
+command = "docker"
+
+args = [
+    "run",
+    "-i",
+    "--rm",
+    "hashicorp/terraform-mcp-server:latest",
+    "--toolsets=registry"
+]
+
+startup_timeout_sec = 120
+tool_timeout_sec = 120
+
+# ==========================================
+# AWS MCP Server
+# ==========================================
+
+[mcp_servers.aws]
+command = "uvx"
+args = [
+    "mcp-proxy-for-aws-cli@latest",
+    "https://aws-mcp.us-east-1.api.aws/mcp"
+]
+env_vars = [
+    "AWS_PROFILE",
+    "AWS_REGION",
+    "AWS_DEFAULT_REGION"
+]
+startup_timeout_sec = 120
+tool_timeout_sec = 120
+enabled = true
