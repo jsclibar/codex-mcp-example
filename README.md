@@ -1,19 +1,16 @@
 
 # Codex MCP Example
 
-> Explore o poder do Model Context Protocol (MCP) integrando
-> o OpenAI Codex às ferramentas oficiais da AWS e da HashiCorp.
-
-Este laboratório demonstra como ampliar as capacidades do Codex
-por meio de servidores MCP, permitindo consultar documentação,
-descobrir recursos e interagir com serviços externos utilizando
-linguagem natural.
+> Configure, conecte e explore servidores MCP no OpenAI Codex.
 
 ![MCP](https://img.shields.io/badge/Protocol-MCP-blue)
+![Codex](https://img.shields.io/badge/OpenAI-Codex-black)
 ![AWS](https://img.shields.io/badge/AWS-MCP-FF9900)
 ![Terraform](https://img.shields.io/badge/Terraform-MCP-844FBA)
-![Docker](https://img.shields.io/badge/Docker-2496ED)
-![Codex](https://img.shields.io/badge/OpenAI-Codex-black)
+![License](https://img.shields.io/badge/License-MIT-green)
+
+Laboratório prático que demonstra como integrar o OpenAI Codex
+aos servidores MCP oficiais da AWS e da HashiCorp.
 
 ## O que é MCP?
 
@@ -21,26 +18,26 @@ O Model Context Protocol (MCP) é um protocolo aberto que permite
 conectar agentes de inteligência artificial a ferramentas,
 serviços e fontes de dados externas.
 
-Com o MCP, o Codex deixa de depender exclusivamente do
-conhecimento do modelo e passa a utilizar ferramentas externas
-para obter informações e executar operações.
-
 Neste laboratório, utilizaremos dois servidores:
 
-- **AWS MCP Server:** consultas à documentação, serviços e recursos da AWS.
-- **Terraform MCP Server:** consultas a providers, recursos e módulos do Terraform Registry.
+- **AWS MCP Server:** consulta de serviços, recursos e documentação da AWS.
+- **Terraform MCP Server:** consulta de providers, recursos e módulos do Terraform Registry.
 
 ## Arquitetura
 
 ```mermaid
-flowchart LR
-    USER["Usuário"] --> CODEX["OpenAI Codex"]
-
-    CODEX <-->|MCP| AWS["AWS MCP Server"]
-    CODEX <-->|MCP| TF["Terraform MCP Server"]
-
-    AWS <--> CLOUD["AWS Cloud"]
+flowchart TD
+    USER["Desenvolvedor"] --> CODEX["OpenAI Codex"]
+    CODEX <-->|MCP| AWS["AWS MCP Proxy - UVX"]
+    CODEX <-->|MCP| TF["Terraform MCP Server - Docker"]
+    AWS <--> SERVER["AWS MCP Server"]
     TF <--> REGISTRY["Terraform Registry"]
+
+    style CODEX fill:#059669,color:#fff
+    style AWS fill:#FF9900,color:#fff
+    style SERVER fill:#FF9900,color:#fff
+    style TF fill:#844FBA,color:#fff
+    style REGISTRY fill:#844FBA,color:#fff
 ```
 
 ## Pré-requisitos
@@ -50,32 +47,25 @@ flowchart LR
 - [Docker](https://www.docker.com/)
 - [UV / UVX](https://docs.astral.sh/uv/)
 - [Git](https://git-scm.com/)
-- Conta AWS com perfil configurado e permissões apropriadas.
+- Conta AWS com perfil configurado e permissões de leitura e acesso ao MCP.
 
-Não é necessário instalar o Terraform CLI ou provisionar
-qualquer infraestrutura.
+Não é necessário instalar o Terraform CLI ou provisionar infraestrutura.
 
-## Estrutura do projeto
+## Getting Started
 
-```text
-codex-mcp-example/
-├── .codex/
-│   └── config.toml
-├── .env.example
-├── .gitignore
-├── AGENTS.md
-└── README.md
+### 1. Clone o repositório
+
+```bash
+git clone https://github.com/jsclibar/codex-mcp-example.git
+cd codex-mcp-example
 ```
 
-## Configuração dos MCPs
+### 2. Configure os servidores MCP
 
-Os servidores MCP são definidos no arquivo `.codex/config.toml`.
+Os servidores já estão configurados no arquivo `.codex/config.toml`.
 
 ```toml
-# ==========================================
 # Terraform MCP Server
-# ==========================================
-
 [mcp_servers.terraform]
 command = "docker"
 
@@ -90,10 +80,7 @@ args = [
 startup_timeout_sec = 120
 tool_timeout_sec = 120
 
-# ==========================================
 # AWS MCP Server
-# ==========================================
-
 [mcp_servers.aws]
 command = "uvx"
 
@@ -114,21 +101,19 @@ enabled = true
 ```
 
 O Terraform MCP é executado localmente via Docker, enquanto
-o AWS MCP utiliza um proxy local para acessar o servidor
-remoto da AWS.
+o AWS MCP utiliza um proxy local executado pelo UVX para acessar
+o servidor remoto da AWS.
 
-## Getting Started
+A configuração é específica do projeto. Para configurações globais,
+utilize `~/.codex/config.toml`.
 
-### 1. Configure o ambiente
-
-Após clonar o repositório, execute:
+### 3. Configure as variáveis de ambiente
 
 ```bash
-cd codex-mcp-example
 cp .env.example .env
 ```
 
-Configure o arquivo `.env` com seu perfil AWS:
+Edite o arquivo `.env` com seu perfil e região AWS:
 
 ```dotenv
 AWS_PROFILE=default
@@ -136,7 +121,7 @@ AWS_REGION=us-east-1
 AWS_DEFAULT_REGION="${AWS_REGION}"
 ```
 
-### 2. Carregue as variáveis de ambiente
+Carregue e exporte as variáveis:
 
 ```bash
 set -a
@@ -144,7 +129,13 @@ source .env
 set +a
 ```
 
-### 3. Valide a autenticação AWS
+Esses comandos permitem que o Codex e os processos MCP recebam
+as variáveis de ambiente do terminal.
+
+O Terraform MCP não necessita de autenticação para consultar
+o Terraform Registry público.
+
+### 4. Valide a autenticação AWS
 
 Caso utilize AWS IAM Identity Center (SSO):
 
@@ -158,15 +149,9 @@ Verifique sua identidade:
 aws sts get-caller-identity
 ```
 
-### 4. Inicie o Codex
+### 5. Inicie o Codex
 
-Certifique-se de que o Docker esteja em execução:
-
-```bash
-docker info
-```
-
-No mesmo terminal em que carregou as variáveis, execute:
+Com o Docker em execução, inicie o Codex no mesmo terminal:
 
 ```bash
 codex
@@ -180,166 +165,130 @@ Dentro do Codex, execute:
 /mcp
 ```
 
-Os servidores `aws` e `terraform` deverão estar disponíveis.
+Verifique se os servidores `aws` e `terraform` estão disponíveis.
 
-## Explore os MCPs na prática
+## Orientando o Codex com AGENTS.md
 
-Agora começa a parte mais interessante: interagir com os
-servidores MCP utilizando linguagem natural.
+O arquivo `AGENTS.md` contém instruções que o Codex utiliza
+automaticamente no contexto do projeto.
 
-Experimente os prompts abaixo diretamente no Codex.
+Neste laboratório, ele orienta o agente a utilizar os MCPs,
+identificar as ferramentas acionadas, apresentar resultados reais
+e realizar exclusivamente operações de leitura na AWS.
 
-### Teste 01 — Descobrindo os MCPs
+- `.codex/config.toml`: configura os servidores MCP.
+- `AGENTS.md`: orienta o comportamento do agente.
+- `.env`: fornece as configurações locais do ambiente.
+
+## Testando os MCPs
+
+Execute os prompts abaixo diretamente no Codex e observe
+as chamadas de ferramentas realizadas pelo agente.
+
+### Teste 01 — Descoberta de ferramentas
 
 ```text
-Quais servidores MCP estão disponíveis nesta sessão?
-
-Identifique suas ferramentas, explique suas finalidades
-e apresente exemplos de utilização.
+Identifique os servidores MCP disponíveis nesta sessão,
+liste suas ferramentas e explique suas principais finalidades.
 ```
 
-### Teste 02 — Explorando sua conta AWS
+### Teste 02 — Inventário AWS
 
 ```text
-Utilize o AWS MCP Server para realizar um inventário
-dos meus recursos AWS.
+Utilize o AWS MCP Server para identificar minhas instâncias EC2,
+buckets S3 e funções Lambda.
 
-Identifique instâncias EC2, buckets S3 e funções Lambda
-na região configurada.
-
-Apresente os resultados em uma tabela, sem modificar
-nenhum recurso.
+Apresente um inventário organizado por serviço,
+sem modificar nenhum recurso.
 ```
 
-### Teste 03 — Auditoria de segurança AWS
+### Teste 03 — Segurança AWS
 
 ```text
-Utilize o AWS MCP Server para analisar as configurações
-de segurança dos meus buckets S3.
+Utilize o AWS MCP Server para analisar a segurança
+dos meus buckets S3.
 
-Verifique bloqueio de acesso público, criptografia
-e versionamento.
-
-Identifique possíveis riscos e apresente recomendações,
+Verifique acesso público, criptografia e versionamento.
+Apresente os riscos identificados e possíveis recomendações,
 sem realizar alterações.
 ```
 
-### Teste 04 — Explorando o Terraform Registry
+### Teste 04 — Explorando providers Terraform
 
 ```text
-Utilize o Terraform MCP Server para pesquisar os providers
+Utilize o Terraform MCP Server para consultar os providers
 oficiais da AWS, Azure e Google Cloud.
 
-Apresente suas versões estáveis mais recentes,
-principais funcionalidades e links oficiais.
+Apresente suas versões estáveis mais recentes
+e os respectivos links para a documentação.
 ```
 
-### Teste 05 — Descobrindo recursos Terraform
-
-```text
-Utilize o Terraform MCP Server para consultar os recursos
-necessários para configurar uma rede VPC na AWS.
-
-Explique a finalidade de cada recurso e como eles
-se relacionam.
-```
-
-### Teste 06 — Pesquisando módulos Terraform
+### Teste 05 — Explorando módulos Terraform
 
 ```text
 Utilize o Terraform MCP Server para pesquisar módulos
-públicos relacionados ao Amazon EKS.
+relacionados ao Amazon EKS no Terraform Registry.
 
-Compare suas funcionalidades, versões disponíveis
-e principais requisitos.
+Compare suas funcionalidades, versões e requisitos.
 ```
 
-### Teste 07 — Combinando AWS e Terraform
+### Teste 06 — AWS + Terraform: infraestrutura existente
 
 ```text
-Utilize o AWS MCP Server para identificar os recursos
-S3 existentes na minha conta AWS.
+Utilize o AWS MCP Server para identificar os buckets S3
+existentes na minha conta AWS.
 
-Em seguida, utilize o Terraform MCP Server para identificar
-quais recursos Terraform poderiam representar essas
-configurações.
+Utilize o Terraform MCP Server para identificar quais
+recursos Terraform representam essas configurações.
 
 Apresente uma tabela relacionando os recursos AWS
 aos respectivos recursos Terraform.
-
-Não crie arquivos ou modifique infraestrutura.
 ```
 
-### Teste 08 — Planejando uma arquitetura
+### Teste 07 — AWS + Terraform: arquitetura de soluções
 
 ```text
-Utilize os servidores MCP da AWS e do Terraform para
-propor uma arquitetura de hospedagem de um site estático
-utilizando Amazon S3 e CloudFront.
+Utilize os MCPs da AWS e do Terraform para propor
+uma arquitetura de hospedagem de um site estático
+com Amazon S3 e CloudFront.
 
-Consulte as recomendações oficiais da AWS e identifique
-os recursos Terraform correspondentes.
+Consulte as boas práticas da AWS e os recursos
+disponíveis no Terraform Registry.
 
-Apresente um diagrama da arquitetura e explique
-as decisões técnicas, sem provisionar recursos.
+Apresente um diagrama e explique as decisões técnicas,
+sem criar arquivos ou provisionar infraestrutura.
 ```
 
-## Como validar os testes?
+## Validando os resultados
 
-Durante a execução dos prompts, observe as chamadas
-de ferramentas realizadas pelo Codex.
+Uma resposta correta não comprova, por si só, que um MCP
+foi utilizado. Observe as chamadas de ferramentas no Codex.
 
-Verifique se:
-
-- [ ] Os servidores MCP foram inicializados.
-- [ ] As ferramentas MCP foram descobertas.
-- [ ] O AWS MCP consegue consultar informações da AWS.
-- [ ] O Terraform MCP consegue consultar o Terraform Registry.
-- [ ] O Codex consegue utilizar ambos em uma mesma solicitação.
-- [ ] Os resultados são provenientes de chamadas reais aos MCPs.
-
-Uma resposta correta, por si só, não comprova que um MCP
-foi utilizado. Observe as chamadas de ferramentas.
-
-## AGENTS.md
-
-O arquivo `AGENTS.md` contém instruções que orientam
-o comportamento do Codex durante o laboratório.
-
-Ele define diretrizes de comunicação, utilização dos MCPs,
-segurança e validação das consultas.
+- [ ] Servidores MCP conectados.
+- [ ] Ferramentas MCP descobertas.
+- [ ] Consultas AWS realizadas.
+- [ ] Consultas ao Terraform Registry realizadas.
+- [ ] Utilização dos dois MCPs em uma mesma solicitação.
 
 ## Troubleshooting
 
-Caso algum servidor MCP apresente falha:
+| Problema | Verifique |
+|----------|-----------|
+| MCP indisponível | Configuração TOML e confiança no projeto. |
+| Terraform MCP falhou | Docker e imagem do servidor. |
+| AWS MCP falhou | UVX, autenticação e permissões IAM. |
+| Variáveis indisponíveis | Exportação das variáveis do `.env`. |
+| Timeout | Conectividade e inicialização dos servidores. |
 
-| Problema | O que verificar |
-|----------|-----------------|
-| MCP indisponível | Configuração TOML e confiança no projeto |
-| Falha no Terraform MCP | Docker, imagem e conectividade |
-| Falha no AWS MCP | UVX, autenticação e permissões IAM |
-| Variáveis indisponíveis | Carregamento do arquivo `.env` |
-| Timeout | Conectividade e inicialização do servidor |
-| AccessDenied | Permissões da identidade AWS |
-
-Para consultar os servidores MCP cadastrados:
-
-```bash
-codex mcp list
-```
+Após alterar as configurações, reinicie o Codex.
 
 ## Segurança
 
-Este laboratório tem finalidade exclusivamente educacional.
+Utilize permissões IAM restritas, nunca versione o arquivo `.env`
+e não realize operações de criação, alteração ou exclusão de recursos.
 
-- Utilize permissões IAM somente de leitura.
-- Nunca versione o arquivo `.env`.
-- Nunca exponha credenciais AWS.
-- Não execute operações de criação, alteração ou exclusão de recursos.
-- Revise as chamadas de ferramentas realizadas pelo agente.
-
-O arquivo `AGENTS.md` orienta o agente, mas não substitui
-os controles de segurança e permissões da AWS.
+O `AGENTS.md` orienta o agente, mas não substitui os controles
+de segurança da AWS.
 
 ## Referências
 
@@ -349,9 +298,10 @@ os controles de segurança e permissões da AWS.
 - [Terraform MCP Server](https://github.com/hashicorp/terraform-mcp-server)
 - [Terraform Registry](https://registry.terraform.io/)
 
+## Licença
+
+Distribuído sob a licença [MIT](LICENSE).
+
 ---
 
 **Configure. Conecte. Explore.**
-
-Experimente como o MCP transforma o Codex em um agente
-capaz de interagir com ferramentas e serviços externos.
